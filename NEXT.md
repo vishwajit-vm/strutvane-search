@@ -1,5 +1,14 @@
 # NEXT: `@strutvane/search` on `v2/search`
 
+## 2026-12-06: framework 0.3 (plan item 0.4-6, decision #141)
+
+- `@strutvane/framework` dev `0.3.1` (npm `latest`), peer and `strutvane.compat` `^0.3.0` (README too).
+  No source change was needed: every subpath used exists in 0.3.1 and both typechecks and the tests pass.
+  Version stays `0.1.0`.
+- `npm ci` then `npm run ci` 3x in a row, all exit 0: 14 files, 292 passed + 1 skipped, coverage
+  98.69 / 93.08 / 98.29 / 99.27. Real-server suites (Docker) not re-run.
+- Still not merged: the lead merges once the npm trusted publisher and `RELEASE_ENABLED` are set up.
+
 ## 2026-12-02: release preparation for `0.1.0` (plain 0.x)
 
 - Merged `origin/main` (copyright holder, TRADEMARKS.md). Changesets pre mode exited. The never-published

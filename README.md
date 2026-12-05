@@ -8,7 +8,7 @@ save and delete rows. Then search it with filters, sorting, pagination and polic
 |---|---|
 | Package | `@strutvane/search` (`0.1.0`) |
 | Engines | **database** (default, no server), **Meilisearch**, **Typesense**, **memory** (tests) |
-| Needs | `@strutvane/framework` `^0.2.0-next.6` (peer), Node 24.3+ |
+| Needs | `@strutvane/framework` `^0.3.0` (peer), Node 24.3+ |
 | License | MIT |
 
 ## Install

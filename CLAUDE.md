@@ -35,4 +35,4 @@ Meilisearch (`/meilisearch`, official client) and Typesense (`/typesense`, built
 
 ## State
 
-Version **0.1.0** (plain 0.x) prepared for the first release on 2026-12-02; peer `@strutvane/framework` `^0.2.0-next.6`. Branch `v2/search`; see `NEXT.md` for what is done, the framework gaps and the next steps.
+Version **0.1.0** (plain 0.x) prepared for the first release on 2026-12-02; peer `@strutvane/framework` `^0.3.0` (dev `0.3.1`). Branch `v2/search`; see `NEXT.md` for what is done, the framework gaps and the next steps.
