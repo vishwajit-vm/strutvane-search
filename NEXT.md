@@ -1,5 +1,26 @@
 # NEXT: `@strutvane/search` on `v2/search`
 
+## 2026-12-12: framework 0.4 (`release/0.1.0`, PR #1)
+
+- `@strutvane/framework` dev `0.4.2` (npm `latest`), peer and `strutvane.compat` `^0.4.0` (the 0.4 CLI
+  refuses add-ons that still declare `^0.3.0`). CHANGELOG 0.1.0, CLAUDE.md and README say so. No source
+  or test change was needed: every subpath used (`.`, `/contracts`, `/core`, `/database`, `/devkit`)
+  exists in 0.4.2, both typechecks pass, and the model events, `PermissionProviderToken`, `ModelBase`
+  and tenancy helpers behave as before (0.4's relation and pivot changes don't touch them).
+- Synced from strutvane-tooling `origin/main` 5c2946e: `.npmrc` (`min-release-age-exclude` for
+  `strutvane`/`create-strutvane`, `prefer-online`) and `ci.yml` (new `integration` job; this repo has
+  no `test:integration`, so it passes without running anything).
+- Version stays `0.1.0` (already versioned; no pending changeset). Lockfile resolves only from the npm
+  registry; `npm audit --omit=dev --audit-level=high`: 0 vulnerabilities.
+- `npm ci` then `npm run ci` 3x in a row, all exit 0: 14 files, 273 passed + 20 skipped, coverage
+  98.69 / 92.79 / 98.29 / 99.27. The 20 skips: the 19 real-server cases (Meilisearch, Typesense)
+  because Docker Desktop was not running, plus the Windows symlink test. GitHub's Linux runners have
+  Docker, so CI runs the real-server cases. `check-code-rules`, `check-deps`, `check-package` (41
+  files) pass.
+- Left: re-run the real-server suites locally once Docker is up; `RELEASE-READINESS.md` still names
+  `0.2.0-next.0` (header line) and needs its rows refreshed for 0.1.0.
+- Still not merged: the lead merges once the npm trusted publisher and `RELEASE_ENABLED` are set up.
+
 ## 2026-12-06: framework 0.3 (plan item 0.4-6, decision #141)
 
 - `@strutvane/framework` dev `0.3.1` (npm `latest`), peer and `strutvane.compat` `^0.3.0` (README too).
