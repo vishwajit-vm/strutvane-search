@@ -14,11 +14,14 @@ save and delete rows. Then search it with filters, sorting, pagination and polic
 ## Install
 
 ```bash
-npm install @strutvane/search@next
-node strut install:search                   # Meilisearch (default)
-node strut install:search --engine typesense
-node strut install:search --engine database # no server at all
+node strut add search                       # Meilisearch (default)
+node strut add search --engine typesense
+node strut add search --engine database     # no server at all
 ```
+
+`node strut add search` installs the package and runs its installer. If you installed the package
+yourself (`npm install @strutvane/search`), `node strut install:search` runs the same installer with
+the same flags (framework 0.5 or later).
 
 The installer writes `config/search.ts`, lists it in `config/index.ts`, adds `SEARCH_DRIVER` and
 the engine's keys to `.env` / `.env.example` (key values are written empty, never invented), and
@@ -205,6 +208,7 @@ new SearchManager({ engine: new MemoryEngine(), permissions: testPermissions })
 
 ## Not yet
 
-These are planned, not built: queued indexing (waiting on framework queues), custom documents
+These are planned, not built: queued indexing (the framework has had a queue since 0.3, but
+today the index is updated in the same process, right after each commit), custom documents
 (`toSearchableArray`), hybrid and vector search, a policy lookup by model name (waiting on the
 framework exporting its policy registry), and highlighting.
