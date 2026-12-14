@@ -14,10 +14,16 @@ save and delete rows. Then search it with filters, sorting, pagination and polic
 ## Install
 
 ```bash
-node strut add search                       # Meilisearch (default)
+node strut add search                         # database (no server), or Meilisearch if MEILISEARCH_HOST is set
+node strut add search --engine meilisearch
 node strut add search --engine typesense
-node strut add search --engine database     # no server at all
 ```
+
+Without `--engine`, the installer picks the **database** engine, which needs no server, so search
+works as soon as it is installed. If `MEILISEARCH_HOST` is already set (in `.env`, or in the
+container's environment in Docker mode), it picks Meilisearch instead. `--engine` always wins.
+Switching later is one line in `.env` (`SEARCH_DRIVER=meilisearch`, plus `MEILISEARCH_HOST` and
+`MEILISEARCH_KEY`), then `node strut search:import <Model>`.
 
 `node strut add search` installs the package and runs its installer. If you installed the package
 yourself (`npm install @strutvane/search`), `node strut install:search` runs the same installer with

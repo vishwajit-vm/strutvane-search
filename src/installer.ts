@@ -6,9 +6,10 @@
  *
  * 1. `config/search.ts`: the settings (kept if it exists: it is the app's).
  * 2. `config/index.ts`: lists it under the `search` key.
- * 3. `.env` / `.env.example`: `SEARCH_DRIVER` (from `--engine`: `meilisearch` by default, or
- *    `typesense` or `database`), `SEARCH_PREFIX`, and the chosen server's settings. Keys are never
- *    overwritten, and secret keys are written empty (never a real key in `.env.example`).
+ * 3. `.env` / `.env.example`: `SEARCH_DRIVER` (from `--engine`: `meilisearch`, `typesense` or
+ *    `database`; without `--engine`, `meilisearch` when `MEILISEARCH_HOST` is already set, in `.env`
+ *    or the environment, else `database`), `SEARCH_PREFIX`, and the chosen server's settings. Keys
+ *    are never overwritten, and secret keys are written empty (never a real key in `.env.example`).
  * 4. `bootstrap/providers.ts`: registers `SearchServiceProvider` (an older app with a
  *    `strutvane.config.ts` gets it through the framework's config patcher instead).
  *
@@ -60,7 +61,7 @@ export const ENV_KEYS: readonly string[] = [
 /** The `config/search.ts` the installer writes. */
 export const CONFIG_TEMPLATE = `// Full-text search (@strutvane/search): which engine indexes your searchable models.
 //
-//   SEARCH_DRIVER=meilisearch   meilisearch, typesense, database (no server; SQL LIKE) or memory
+//   SEARCH_DRIVER=database      database (no server; SQL LIKE), meilisearch, typesense or memory
 //   SEARCH_PREFIX=              prepended to every index name (e.g. staging_)
 //
 // Make a model searchable in app/models, then fill the index with node strut search:import Post:
@@ -102,14 +103,58 @@ async function readIfExists(ctx: DevkitInstallContext, path: string): Promise<st
   return (await ctx.fs.exists(path)) ? ctx.fs.read(path) : undefined
 }
 
-/** The engine from `--engine` (the catalogue's follow-up question), meilisearch by default. */
-export function chosenEngine(answers: Readonly<Record<string, unknown>>): string {
+/**
+ * The engine: `--engine` (the catalogue's follow-up question) when given. Without it, `meilisearch`
+ * if the app already names a Meilisearch server (`meilisearchHost`, from `MEILISEARCH_HOST`), and
+ * otherwise `database`.
+ *
+ * **Why `database` by default:** it needs no server, so a fresh app's search works the moment it is
+ * installed (N-14). Defaulting to Meilisearch gave a new user without a Meilisearch server a search
+ * add-on that couldn't answer. A configured `MEILISEARCH_HOST` says the server is there, so it wins.
+ *
+ * @example
+ * chosenEngine({}) // 'database'
+ * chosenEngine({}, 'http://meilisearch:7700') // 'meilisearch'
+ * chosenEngine({ engine: 'typesense' }, 'http://meilisearch:7700') // 'typesense'
+ */
+export function chosenEngine(
+  answers: Readonly<Record<string, unknown>>,
+  meilisearchHost?: string,
+): string {
   const answer = answers['engine']
-  if (answer === undefined || answer === true || answer === '') return 'meilisearch'
+  if (answer === undefined || answer === true || answer === '')
+    return meilisearchHost !== undefined && meilisearchHost.trim() !== ''
+      ? 'meilisearch'
+      : 'database'
   if (typeof answer === 'string' && INSTALL_ENGINES.includes(answer)) return answer
   throw new Error(
     `--engine must be one of ${INSTALL_ENGINES.join(', ')}; got ${JSON.stringify(answer)}.`,
   )
+}
+
+/**
+ * `MEILISEARCH_HOST` as the app has it: the process environment first (in Docker mode the compose
+ * file sets it there and the installer runs inside the container), then `.env`. `undefined` when
+ * unset or empty.
+ */
+async function configuredMeilisearchHost(
+  ctx: DevkitInstallContext,
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<string | undefined> {
+  const fromEnvironment = environment['MEILISEARCH_HOST']?.trim()
+  if (fromEnvironment !== undefined && fromEnvironment !== '') return fromEnvironment
+  const file = await readIfExists(ctx, '.env')
+  if (file === undefined) return undefined
+  for (const line of file.split(/\r?\n/)) {
+    const match = /^\s*(?:export\s+)?MEILISEARCH_HOST\s*=(.*)$/.exec(line)
+    if (match === null) continue
+    const value = (match[1] ?? '')
+      .trim()
+      .replace(/^(['"])(.*)\1$/, '$2')
+      .trim()
+    return value === '' ? undefined : value
+  }
+  return undefined
 }
 
 async function registerConfig(ctx: DevkitInstallContext): Promise<void> {
@@ -179,6 +224,15 @@ async function addEnv(ctx: DevkitInstallContext, engine: string): Promise<void> 
     ])
 }
 
+/** What the installer prints last: the engine in use, why, and the next step. */
+function installedMessage(engine: string, explicit: boolean): string {
+  if (engine === 'database')
+    return 'Search uses the database engine: no server needed. Make a model searchable with Searchable(Model(…), { searchable: [...] }). For Meilisearch later: npm install meilisearch, set MEILISEARCH_HOST (and MEILISEARCH_KEY) and SEARCH_DRIVER=meilisearch in .env, then node strut search:import <Model>.'
+  const why = explicit ? '' : ' (MEILISEARCH_HOST is set)'
+  const client = engine === 'meilisearch' ? 'npm install meilisearch, ' : ''
+  return `Search uses ${engine}${why}: ${client}start the server, set its key in .env, then run node strut search:import <Model>. No server? Set SEARCH_DRIVER=database in .env: it needs none.`
+}
+
 /**
  * The installer, loaded by `node strut install:search`, `node strut add search` and
  * `node strut remove search`.
@@ -190,17 +244,14 @@ export const installer: DevkitInstaller = defineInstaller({
   name: 'search',
   description: 'Full-text search for your models with Meilisearch, Typesense or the database.',
   async install(ctx: DevkitInstallContext): Promise<void> {
-    const engine = chosenEngine(ctx.answers)
+    const engine = chosenEngine(ctx.answers, await configuredMeilisearchHost(ctx))
     if (!(await ctx.fs.exists(INSTALL_PATHS.config)))
       await ctx.fs.write(INSTALL_PATHS.config, CONFIG_TEMPLATE)
     await registerConfig(ctx)
     await addEnv(ctx, engine)
     await registerProvider(ctx)
-    ctx.log.info(
-      engine === 'database'
-        ? 'Search uses the database engine: no server needed. Make a model searchable with Searchable(Model(…), { searchable: [...] }).'
-        : `Search uses ${engine}: start the server, set its key in .env, then run node strut search:import <Model>.`,
-    )
+    const answer = ctx.answers['engine']
+    ctx.log.info(installedMessage(engine, typeof answer === 'string' && answer !== ''))
   },
   async uninstall(ctx: DevkitInstallContext): Promise<void> {
     const index = await readIfExists(ctx, INSTALL_PATHS.configIndex)

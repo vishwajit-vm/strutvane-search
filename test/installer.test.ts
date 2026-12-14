@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { checkIdempotent, runInstaller } from '@strutvane/framework/devkit'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { addConfigKey, addProvider, removeConfigKey, removeProvider } from '../src/install/patch.ts'
 import { CONFIG_TEMPLATE, chosenEngine, INSTALL_PATHS, installer } from '../src/installer.ts'
 
@@ -27,7 +27,12 @@ export default { app, logging } satisfies ConfigFiles
 `
 
 const folders: string[] = []
+// The installer reads MEILISEARCH_HOST from the environment too: never from the machine running the tests.
+beforeEach(() => {
+  vi.stubEnv('MEILISEARCH_HOST', undefined)
+})
 afterEach(() => {
+  vi.unstubAllEnvs()
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
 })
 
@@ -52,7 +57,7 @@ const skeleton = () =>
   })
 
 describe('the installer', () => {
-  test('installs search completely on a skeleton app (meilisearch by default)', async () => {
+  test('installs search completely on a skeleton app (database by default: no server needed, N-14)', async () => {
     const root = skeleton()
     const result = await runInstaller(installer, { projectRoot: root })
     expect(result.committed).toBe(true)
@@ -66,10 +71,74 @@ describe('the installer', () => {
     expect(read(root, 'config/index.ts')).toContain("import search from './search.ts'")
     expect(read(root, 'config/index.ts')).toContain('{ app, logging, search }')
     const env = read(root, '.env')
+    expect(env).toContain('SEARCH_DRIVER=database')
+    expect(env).not.toContain('MEILISEARCH_')
+    expect(env).not.toContain('TYPESENSE_')
+    const text = result.messages.map((m) => m.message).join('\n')
+    expect(text).toContain('no server needed')
+    expect(text).toContain('SEARCH_DRIVER=meilisearch')
+  })
+
+  test('--engine meilisearch adds the Meilisearch keys (secret empty) and says how to start', async () => {
+    const root = skeleton()
+    const result = await runInstaller(installer, {
+      projectRoot: root,
+      answers: { engine: 'meilisearch' },
+    })
+    const env = read(root, '.env')
     expect(env).toContain('SEARCH_DRIVER=meilisearch')
     expect(env).toContain('MEILISEARCH_HOST=http://127.0.0.1:7700')
-    expect(env).not.toContain('TYPESENSE_')
     expect(read(root, '.env.example')).toMatch(/MEILISEARCH_KEY=\s*(\n|$)/)
+    const text = result.messages.map((m) => m.message).join('\n')
+    expect(text).toContain('npm install meilisearch')
+    expect(text).toContain('SEARCH_DRIVER=database')
+    expect(text).not.toContain('MEILISEARCH_HOST is set')
+  })
+
+  test.each([
+    ['MEILISEARCH_HOST=http://meili.internal:7700\n'],
+    ['export MEILISEARCH_HOST="http://meili.internal:7700"\n'],
+    ["MEILISEARCH_HOST = 'http://meili.internal:7700'\r\n"],
+  ])('without --engine, a MEILISEARCH_HOST in .env (%j) keeps meilisearch', async (line) => {
+    const root = project({
+      'bootstrap/providers.ts': PROVIDERS,
+      'config/index.ts': CONFIG_INDEX,
+      '.env': `APP_NAME=Blog\n${line}`,
+      '.env.example': 'APP_NAME=\n',
+    })
+    const result = await runInstaller(installer, { projectRoot: root })
+    expect(read(root, '.env')).toContain('SEARCH_DRIVER=meilisearch')
+    expect(read(root, '.env')).not.toContain('MEILISEARCH_HOST=http://127.0.0.1:7700')
+    expect(result.messages.map((m) => m.message).join('\n')).toContain('MEILISEARCH_HOST is set')
+  })
+
+  test('without --engine, MEILISEARCH_HOST from the environment (Docker compose) keeps meilisearch', async () => {
+    vi.stubEnv('MEILISEARCH_HOST', 'http://meilisearch:7700')
+    const root = skeleton()
+    await runInstaller(installer, { projectRoot: root })
+    expect(read(root, '.env')).toContain('SEARCH_DRIVER=meilisearch')
+  })
+
+  test('an empty or blank MEILISEARCH_HOST does not count; --engine always wins', async () => {
+    vi.stubEnv('MEILISEARCH_HOST', '  ')
+    for (const line of [
+      'MEILISEARCH_HOST=\n',
+      'MEILISEARCH_HOST=""\n',
+      '# MEILISEARCH_HOST=http://x\n',
+    ]) {
+      const root = project({ '.env': line, '.env.example': '' })
+      await runInstaller(installer, { projectRoot: root })
+      expect(read(root, '.env')).toContain('SEARCH_DRIVER=database')
+    }
+    const typesense = project({
+      '.env': 'MEILISEARCH_HOST=http://meili:7700\n',
+      '.env.example': '',
+    })
+    await runInstaller(installer, { projectRoot: typesense, answers: { engine: 'typesense' } })
+    expect(read(typesense, '.env')).toContain('SEARCH_DRIVER=typesense')
+    const database = project({ '.env': 'MEILISEARCH_HOST=http://meili:7700\n', '.env.example': '' })
+    await runInstaller(installer, { projectRoot: database, answers: { engine: 'database' } })
+    expect(read(database, '.env')).toContain('SEARCH_DRIVER=database')
   })
 
   test('--engine typesense adds the Typesense keys', async () => {
@@ -140,8 +209,11 @@ describe('the installer', () => {
   })
 
   test('--engine is validated', () => {
-    expect(chosenEngine({})).toBe('meilisearch')
-    expect(chosenEngine({ engine: true })).toBe('meilisearch')
+    expect(chosenEngine({})).toBe('database')
+    expect(chosenEngine({ engine: true })).toBe('database')
+    expect(chosenEngine({}, '')).toBe('database')
+    expect(chosenEngine({}, 'http://meilisearch:7700')).toBe('meilisearch')
+    expect(chosenEngine({ engine: 'typesense' }, 'http://meilisearch:7700')).toBe('typesense')
     expect(chosenEngine({ engine: 'database' })).toBe('database')
     expect(() => chosenEngine({ engine: 'elastic' })).toThrow(/--engine/)
   })

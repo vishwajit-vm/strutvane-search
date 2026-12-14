@@ -1,5 +1,15 @@
 # @strutvane/search
 
+## 0.1.1
+
+### Patch Changes
+
+- `node strut add search` / `install:search` without `--engine` now picks the **database** engine (no server), so search works right after installing (N-14). Before, it wrote `SEARCH_DRIVER=meilisearch`, and a new user without a Meilisearch server got a search add-on that couldn't answer.
+  
+  - Meilisearch is still picked without `--engine` when `MEILISEARCH_HOST` is already set (in `.env`, or in the environment, as Docker compose sets it). `--engine meilisearch|typesense|database` always wins.
+  - The installer's last line names the engine, why it was picked, and the next step (`npm install meilisearch` for Meilisearch; how to switch to a server later, or back to `SEARCH_DRIVER=database`).
+  - `config/search.ts` written by the installer lists `database` first in its comment. Existing apps are unchanged: `.env` keys and an existing `config/search.ts` are never overwritten.
+
 ## 0.1.0
 
 ### Minor Changes
