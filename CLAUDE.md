@@ -35,4 +35,4 @@ Meilisearch (`/meilisearch`, official client) and Typesense (`/typesense`, built
 
 ## State
 
-Version **0.1.0** (plain 0.x) prepared for the first release on 2026-12-02; peer `@strutvane/framework` `^0.4.0 || ^0.5.0` (framework 0.4 or 0.5; dev `0.5.0`). Branch `v2/search`; see `NEXT.md` for what is done, the framework gaps and the next steps.
+0.1.0 is on npm `latest` (checked 2026-12-14); peer `@strutvane/framework` `^0.4.0 || ^0.5.0` (framework 0.4 or 0.5; dev `0.5.0`). 0.1.1 (N-14: the installer defaults to the `database` engine unless `MEILISEARCH_HOST` is set) is on `fix/acceptance-1214`. See `NEXT.md` for what is done, the framework gaps and the next steps.

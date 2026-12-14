@@ -283,7 +283,7 @@ export function installCommand(): SearchCommand {
     name: 'install:search',
     description: 'Set up search: config/search.ts, .env keys and the service provider',
     details:
-      'Pass --engine meilisearch (default), typesense or database. Previews with --dry-run --diff; running it again changes nothing.',
+      'Pass --engine database, meilisearch or typesense. Without it: meilisearch when MEILISEARCH_HOST is set, else database (no server). Previews with --dry-run --diff; running it again changes nothing.',
     allowUnknownFlags: true,
     examples: [
       'node strut install:search',

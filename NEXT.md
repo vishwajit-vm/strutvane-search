@@ -1,5 +1,14 @@
 # NEXT: `@strutvane/search` on `v2/search`
 
+## 2026-12-14: `fix/acceptance-1214` (0.1.1, N-14), PR open, not merged
+
+Acceptance N-14 (no-Docker report 2026-12-13): `install:search` wrote `SEARCH_DRIVER=meilisearch`, so a new user without a Meilisearch server got a search add-on that couldn't answer.
+- `src/installer.ts`: without `--engine`, `chosenEngine(answers, meilisearchHost)` gives `database` (no server), or `meilisearch` when `MEILISEARCH_HOST` is already set (process environment first, as Docker compose would set it, then `.env`; empty or commented-out values don't count). `--engine` always wins. The last message names the engine, why, and how to switch.
+- `install:search` details text, `config/search.ts` template comment, README install section.
+- Tests: database default (no Meilisearch keys written), explicit meilisearch (keys, `npm install meilisearch` hint), `MEILISEARCH_HOST` in `.env` (plain, `export`, quoted, CRLF) and in the environment, blank/commented values, `--engine` over the host.
+- Gate (Windows, *agent-reported*): `npm run ci` exit 0, 14 files, 298 passed + 1 skipped (symlink test, Windows without developer mode), coverage 98.71 / 93.14 / 98.3 / 99.29, build OK.
+- Other repos: create-strutvane's catalogue still describes search as "Meilisearch or Typesense" and its preview fixture's `engine` follow-up defaults to `meilisearch`; if that follow-up ships, it should offer `database` and default to it (or pass nothing). D-11 (Docker mode has no meilisearch service) is create-strutvane's.
+
 ## 2026-12-13: framework 0.4 or 0.5 (`release/0.1.0`, PR #1)
 
 - Framework 0.5.0 is on npm `latest`, so the package now accepts both lines: peer and
