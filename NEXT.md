@@ -1,3 +1,9 @@
+## `fix/test-cleanup` (2026-12-15): test runs leave nothing behind (PR open, not merged)
+
+- Done: `test/support/run-hygiene.ts` (first `globalSetup`: per-run temp root `sv-search-run-*`, removed at teardown, the run fails on leaks, killed runs swept); `test/support/docker-hygiene.ts` (`docker rm -fv`, labels `strutvane.test.suite=search` + pid, removal on exit/signals, sweep of dead runs' containers) used by `test/support/servers.ts`; `engines.test.ts` keeps a started server when the other fails (allSettled). Unit tests for both helpers. Test-only, no changeset.
+- Proof: `npm run ci` 307 passed, 1 skipped; 4 containers started, 0 left, 0 volumes left, 0 temp folders left (before: also 0; these images mount no volume, so this is protection, not a measured leak).
+- Next: merge after the coordinator's 3x gate.
+
 # NEXT: `@strutvane/search` on `v2/search`
 
 ## 2026-12-14: `fix/acceptance-1214` (0.1.1, N-14), PR open, not merged

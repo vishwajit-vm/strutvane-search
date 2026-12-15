@@ -9,6 +9,7 @@ export default mergeConfig(
   sharedConfig,
   defineConfig({
     test: {
+      globalSetup: ['test/support/run-hygiene.ts'],
       testTimeout: 30_000,
       // Type-level tests use app-style models too (see test/tsconfig.json).
       typecheck: { tsconfig: './test/tsconfig.json' },

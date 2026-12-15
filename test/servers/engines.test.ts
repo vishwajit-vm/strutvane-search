@@ -365,8 +365,14 @@ describe.skipIf(skipped !== undefined)(
     const servers: TestServer[] = []
     const engines: [string, SearchEngine][] = []
     beforeAll(async () => {
-      const [meili, typesense] = await Promise.all([startMeilisearch(), startTypesense()])
-      servers.push(meili, typesense)
+      // allSettled, not all: when one server fails to start, the other must still be recorded so
+      // afterAll removes it (Promise.all would drop it and leave its container running).
+      const started = await Promise.allSettled([startMeilisearch(), startTypesense()])
+      for (const result of started) if (result.status === 'fulfilled') servers.push(result.value)
+      const failed = started.find((result) => result.status === 'rejected')
+      if (failed !== undefined) throw failed.reason
+      const [meili, typesense] = servers
+      if (meili === undefined || typesense === undefined) throw new Error('unreachable')
       engines.push(
         [
           'meilisearch',
