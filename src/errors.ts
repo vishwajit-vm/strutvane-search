@@ -5,8 +5,17 @@
  * Why one class with a code instead of a class per failure: callers branch on `error.code`, the
  * HTTP layer maps `status` to an RFC 9457 problem, and adding a failure is one catalog line.
  *
+ * Two audiences, two texts. `error.message` is for the developer (logs, the console, a test): it
+ * names the model, the option and the command that fixes it. A client gets the framework's
+ * problem: the `code`, a short title ({@link SEARCH_ERRORS}) and, only for its own mistakes (4xx),
+ * a detail about its input ({@link SEARCH_PROBLEM_MESSAGES_EN}). A 5xx problem never carries a
+ * model name, a column or an engine reply.
+ *
  * @module
  */
+
+import type { ErrorDefinition } from '@strutvane/framework/core'
+import { StrutvaneError } from '@strutvane/framework/core'
 
 /** Every failure this package reports, by stable code. */
 export type SearchErrorCode =
@@ -117,24 +126,119 @@ export function formatMessage(template: string, params: MessageParams): string {
   })
 }
 
+/** The package name, recorded as the owner of each error code. */
+export const PACKAGE_NAME = '@strutvane/search'
+
+/** The short, client-safe title of each code: the problem's `title`. */
+const TITLES: Readonly<Record<SearchErrorCode, string>> = {
+  not_configured: 'Search is not available',
+  invalid_config: 'Search is not available',
+  not_a_model: 'Search is not available',
+  not_searchable: 'Search is not available',
+  invalid_options: 'Search is not available',
+  unknown_field: 'Search is not available',
+  hidden_field: 'Search is not available',
+  unsupported_field: 'Search is not available',
+  not_filterable: 'Field can not be filtered',
+  not_sortable: 'Field can not be sorted',
+  invalid_filter: 'Invalid filter',
+  unsafe_filter_value: 'Invalid filter value',
+  invalid_query: 'Invalid search text',
+  invalid_page: 'Invalid page',
+  tenant_required: 'Search is not available',
+  all_tenants_required: 'Search is not available',
+  authorization_required: 'Search is not available',
+  invalid_actor: 'Search is not available',
+  policy_required: 'Search is not available',
+  secret_in_document: 'Search is not available',
+  invalid_document: 'Search is not available',
+  engine_failed: 'Search is temporarily unavailable',
+  unknown_model: 'Unknown searchable model',
+}
+
+/**
+ * The error definitions the provider registers with the app's error registry, so a
+ * {@link SearchError} that reaches a response becomes a problem with this status and title.
+ *
+ * @example
+ * for (const definition of SEARCH_ERRORS) registry.register(definition)
+ */
+export const SEARCH_ERRORS: readonly ErrorDefinition[] = Object.freeze(
+  (Object.keys(STATUS) as SearchErrorCode[]).map((code) =>
+    Object.freeze({ code, status: STATUS[code], title: TITLES[code], owner: PACKAGE_NAME }),
+  ),
+)
+
+/**
+ * The parameters a client may see, per 4xx code: only facts about its own request (the field it
+ * named, what was wrong with its input). Every other parameter stays in `error.message`.
+ */
+const CLIENT_PARAMS: Readonly<Partial<Record<SearchErrorCode, readonly string[]>>> = {
+  not_filterable: ['field'],
+  not_sortable: ['field'],
+  invalid_filter: ['field', 'detail'],
+  unsafe_filter_value: ['field'],
+  invalid_query: ['detail'],
+  invalid_page: ['detail'],
+}
+
+/**
+ * The client-facing catalog (RFC-0003 keys) for the codes a client causes. The provider adds it
+ * to the app's messages; a 5xx code has no detail on purpose.
+ *
+ * @example
+ * SEARCH_PROBLEM_MESSAGES_EN['errors.not_filterable.detail'] // '"{field}" can not be used …'
+ */
+export const SEARCH_PROBLEM_MESSAGES_EN: Readonly<Record<string, string>> = Object.freeze({
+  'errors.not_filterable.detail': '"{field}" can not be used as a search filter.',
+  'errors.not_sortable.detail': '"{field}" can not be used to sort search results.',
+  'errors.invalid_filter.detail': 'The filter on "{field}" is invalid: {detail}',
+  'errors.unsafe_filter_value.detail':
+    'The filter value for "{field}" contains characters that can not be searched for.',
+  'errors.invalid_query.detail': 'The search text is invalid: {detail}',
+  'errors.invalid_page.detail': 'Invalid pagination: {detail}',
+})
+
+/** The subset of `params` a client may see for `code` (none for a 5xx code). */
+function clientParams(code: SearchErrorCode, params: MessageParams): MessageParams {
+  const allowed = CLIENT_PARAMS[code]
+  if (allowed === undefined) return {}
+  const out: Record<string, string | number> = {}
+  for (const key of allowed) {
+    const value = params[key]
+    if (value !== undefined) out[key] = value
+  }
+  return out
+}
+
 /**
  * A search failure. `code` is stable (branch on it), `status` is the HTTP status it maps to, and
  * the message says how to fix it.
+ *
+ * It is a framework `StrutvaneError`, so when it reaches a response the framework answers with
+ * that status and code (a 400 for a bad filter, a 503 for an engine outage) instead of a generic
+ * 500. The client sees only the parameters about its own input; the message stays server-side.
  *
  * @example
  * try { await Post.search(q).where('secret', 1).get() } catch (error) {
  *   if (error instanceof SearchError && error.code === 'not_filterable') …
  * }
  */
-export class SearchError extends Error {
+export class SearchError extends StrutvaneError {
   override readonly name: string = 'SearchError'
   /** The stable failure code. */
-  readonly code: SearchErrorCode
+  override readonly code: SearchErrorCode
   /** The HTTP status this failure maps to (400 for bad input, 503 for an engine outage, 500 otherwise). */
-  readonly status: number
+  override readonly status: number
 
   constructor(code: SearchErrorCode, params: MessageParams = {}, options?: ErrorOptions) {
-    super(formatMessage(SEARCH_MESSAGES_EN[code], params), options)
+    super(code, {
+      status: STATUS[code],
+      params: clientParams(code, params),
+      ...(options?.cause === undefined ? {} : { cause: options.cause }),
+    })
+    // The developer's message: the full catalog text with every parameter.
+    this.message = formatMessage(SEARCH_MESSAGES_EN[code], params)
     this.code = code
     this.status = STATUS[code]
   }

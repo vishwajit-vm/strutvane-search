@@ -52,7 +52,9 @@ export { DatabaseEngine } from './engines/database.ts'
 export { MemoryEngine } from './engines/memory.ts'
 export {
   isSearchError,
+  SEARCH_ERRORS,
   SEARCH_MESSAGES_EN,
+  SEARCH_PROBLEM_MESSAGES_EN,
   SearchError,
   type SearchErrorCode,
 } from './errors.ts'
