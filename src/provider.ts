@@ -23,8 +23,14 @@
  * @module
  */
 import { type Application, ServiceProvider } from '@strutvane/framework'
-import { EventBusToken, LoggerToken } from '@strutvane/framework/core'
+import {
+  defineMessages,
+  ErrorRegistryToken,
+  EventBusToken,
+  LoggerToken,
+} from '@strutvane/framework/core'
 import { createEngine, resolveSearchConfig } from './config.ts'
+import { SEARCH_ERRORS, SEARCH_PROBLEM_MESSAGES_EN } from './errors.ts'
 import { maybeCurrentSearch, SearchManager, SearchManagerToken } from './manager.ts'
 import { alreadySynced, syncEvent, syncEventTypes, watchSearchableModels } from './sync.ts'
 
@@ -60,6 +66,7 @@ export class SearchServiceProvider extends ServiceProvider {
   }
 
   override boot(app: Application): void {
+    registerProblems(app)
     // Resolve once at boot, so a bad config/search.ts fails the boot instead of the first search.
     const manager = app.make(SearchManagerToken)
     const bus = app.make(EventBusToken)
@@ -100,3 +107,19 @@ export class SearchServiceProvider extends ServiceProvider {
 }
 
 export default SearchServiceProvider
+
+/**
+ * Teach the app's error handler about search failures: each code's status and title (so a
+ * `SearchError` in a route answers 400 / 503 with its code instead of a generic 500), and the
+ * client-facing details of the 4xx codes. A code the app already registered keeps the app's
+ * definition. `addMessages` is looked up at run time because older framework lines lack it; the
+ * problem then has the title only.
+ */
+function registerProblems(app: Application): void {
+  const registry = app.make(ErrorRegistryToken)
+  for (const definition of SEARCH_ERRORS)
+    if (registry.get(definition.code) === undefined) registry.register(definition)
+  const add: unknown = Reflect.get(app, 'addMessages')
+  if (typeof add === 'function')
+    Reflect.apply(add, app, [defineMessages('en', { ...SEARCH_PROBLEM_MESSAGES_EN })])
+}

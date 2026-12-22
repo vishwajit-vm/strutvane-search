@@ -1,5 +1,11 @@
 # @strutvane/search
 
+## 0.1.2
+
+### Patch Changes
+
+- A `SearchError` that reaches a response now answers with its own status and code instead of a generic 500: a filter on a field that is not filterable or sortable, an invalid filter value, bad search text or a bad page answer 400; an engine outage answers 503. `SearchError` now extends the framework's `StrutvaneError`, and the provider registers every search code (`SEARCH_ERRORS`) and a client-facing catalog for the 4xx codes (`SEARCH_PROBLEM_MESSAGES_EN`). A client sees only facts about its own request (the field it named); `error.message` keeps the full developer text, and a 5xx problem never names a model, a column or an engine reply.
+
 ## 0.1.1
 
 ### Patch Changes
