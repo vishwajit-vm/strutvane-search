@@ -94,16 +94,16 @@
     }
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.7",
-    "@changesets/cli": "3.0.3",
-    "@strutvane/framework": "0.5.0",
+    "@biomejs/biome": "2.6.11",
+    "@changesets/cli": "3.2.0",
+    "@strutvane/framework": "0.5.4",
     "@types/node": "24.19.2",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.10.2",
-    "meilisearch": "0.63.0",
-    "tsdown": "0.23.7",
+    "meilisearch": "0.64.2",
+    "tsdown": "0.23.11",
     "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   },
   "allowScripts": {
     "esbuild@0.18.20": true,
