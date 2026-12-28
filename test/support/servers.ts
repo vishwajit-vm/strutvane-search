@@ -2,8 +2,10 @@
  * Throwaway Meilisearch and Typesense servers for the real-server suites.
  *
  * Each suite starts its own container with a unique name (`strutvane-search-test-<engine>-<pid>-
- * <random>`), bound to a random loopback port, and removes it afterwards (`docker rm -f`), so
- * suites never share state and never touch containers they didn't start. When Docker is missing
+ * <random>`), bound to a random loopback port, and removes it afterwards with its volumes
+ * (`docker rm -fv`), so suites never share state, never touch containers they didn't start and
+ * leave no anonymous volumes behind. A container is also removed when the run is interrupted
+ * (see `docker-hygiene.ts`), and one left by a killed run is swept before the next one starts. When Docker is missing
  * or can't run Linux containers, the suite is skipped with the reason.
  *
  * Images are pinned: Meilisearch v1.57.0 and Typesense 30.2.
@@ -11,6 +13,12 @@
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { promisify } from 'node:util'
+import {
+  containerLabels,
+  removeContainer,
+  sweepStaleContainers,
+  trackContainer,
+} from './docker-hygiene.ts'
 
 const run = promisify(execFile)
 
@@ -37,9 +45,9 @@ export function dockerUnavailable(): Promise<string | undefined> {
       const { stdout } = await run('docker', ['info', '--format', '{{.OSType}}'], {
         timeout: 20_000,
       })
-      return stdout.trim() === 'linux'
-        ? undefined
-        : `Docker runs ${stdout.trim()} containers, not Linux`
+      if (stdout.trim() !== 'linux') return `Docker runs ${stdout.trim()} containers, not Linux`
+      await sweepStaleContainers()
+      return undefined
     } catch {
       return 'Docker is not available'
     }
@@ -57,26 +65,30 @@ async function start(
   const name = `strutvane-search-test-${engine}-${process.pid}-${randomBytes(4).toString('hex')}`
   const key = env['MEILI_MASTER_KEY'] ?? env['TYPESENSE_API_KEY'] ?? ''
   const envArgs = Object.entries(env).flatMap(([k, v]) => ['-e', `${k}=${v}`])
-  await run(
-    'docker',
-    [
-      'run',
-      '-d',
-      '--rm',
-      '--name',
-      name,
-      '-p',
-      `127.0.0.1::${containerPort}`,
-      ...envArgs,
-      IMAGES[engine],
-      ...args,
-    ],
-    { timeout: 300_000 },
-  )
+  // Tracked before `docker run`: a run that times out half-way may still have created it.
+  const untrack = trackContainer(name)
   const stop = async (): Promise<void> => {
-    await run('docker', ['rm', '-f', name], { timeout: 60_000 }).catch(() => undefined)
+    await removeContainer(name)
+    untrack()
   }
   try {
+    await run(
+      'docker',
+      [
+        'run',
+        '-d',
+        '--rm',
+        ...containerLabels(),
+        '--name',
+        name,
+        '-p',
+        `127.0.0.1::${containerPort}`,
+        ...envArgs,
+        IMAGES[engine],
+        ...args,
+      ],
+      { timeout: 300_000 },
+    )
     const { stdout } = await run('docker', ['port', name, `${containerPort}/tcp`], {
       timeout: 20_000,
     })
