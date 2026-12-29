@@ -1,5 +1,9 @@
 # @strutvane/search
 
+[![npm](https://img.shields.io/npm/v/@strutvane/search)](https://www.npmjs.com/package/@strutvane/search)
+
+**npm:** [`@strutvane/search`](https://www.npmjs.com/package/@strutvane/search) · **Changelog:** [CHANGELOG.md](CHANGELOG.md) · **Docs:** [strutvane-docs.vercel.app](https://strutvane-docs.vercel.app/)
+
 Full-text search for [Strutvane](https://github.com/vishwajit-vm/strutvane) models, in the
 spirit of Laravel Scout. Mark a model searchable, and it stays in step with a search index as you
 save and delete rows. Then search it with filters, sorting, pagination and policy checks.
