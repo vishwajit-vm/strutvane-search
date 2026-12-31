@@ -48,7 +48,7 @@ Typesense engine needs nothing extra.
 // app/models/post.ts
 import { Model } from '@strutvane/framework/database'
 import { Searchable } from '@strutvane/search'
-import PostPolicy from '../policies/post.policy.ts'
+import { PublishedOnly } from '../policies/published-only.ts'
 
 export class Post extends Searchable(Model('posts', { fillable: ['title', 'body'] }), {
   searchable: ['title', 'body'],              // text columns the query matches, most important first
@@ -56,7 +56,7 @@ export class Post extends Searchable(Model('posts', { fillable: ['title', 'body'
   sortable: ['published_on'],
   perPage: 20,
   shouldBeSearchable: (post) => post.status === 'published',
-  policy: new PostPolicy(),                   // optional: checked by .for(actor) on top of the PermissionProvider
+  policy: new PublishedOnly(),                // optional: an extra check on top of the model's own authorization
 }) {}
 ```
 
@@ -119,14 +119,23 @@ Every search says whose results these are, or it doesn't run (`authorization_req
   filter of the search again, so a hit whose current values no longer match (a stale or wrong
   index entry) is dropped. String equality follows the database's comparison. A stale index can
   make a result go missing, but it can never show a row that doesn't match.
-- **Authorization.** `.for(actor)` asks the PermissionProvider (`@strutvane/auth`, or the
-  manager's `permissions` option) for the actor's row filter for `<model>.view` (`post.view`; set
-  `permission` in the options to use another resource key) and applies it in the SQL that loads
-  the hits. The provider's `filterableFields` narrows what the actor may filter, sort and match
-  the text on; any other field is refused with the same answer as an unknown field. A policy
-  object (`.for(actor, policy)` or the `policy` option) is checked on top (deny by default;
-  `before()` is honoured). Without a provider and a policy, the search fails with
-  `policy_required` instead of skipping the check.
+- **Authorization: the same rows as the model's own API.** `.for(user)` decides what is visible
+  the way the CRUD API does:
+  - **The model has a policy in the app** (`app/policies/post.policy.ts`, or one registered with
+    the `PolicyRegistry`): that policy decides alone, and the role map is not asked, exactly as
+    for `GET /api/posts`. `viewAny(user)` must allow; `viewScope(user)` is applied in the SQL that
+    loads the hits; `view(user, post)` re-checks every hit; `readableFields(user)` narrows what
+    the text, filters and sorts may use; `before()` decides first. Pass the request's user
+    (`ctx.user`) as it is. A `viewScope()` or `readableFields()` answer search can't apply fails
+    with `invalid_policy`.
+  - **No policy for the model:** the PermissionProvider (`@strutvane/auth`'s role map, or the
+    manager's `permissions` option) gives the actor's row filter for `<model>.view` (`post.view`;
+    set `permission` in the options to use another resource key), applied in the SQL that loads
+    the hits, and its `filterableFields` narrows what the actor may filter, sort and match the
+    text on. Any other field is refused with the same answer as an unknown field.
+  - An extra policy object (`.for(user, policy)` or the `policy` option) is checked on top of
+    either (deny by default; `before()` is honoured). With no app policy, no provider and no
+    extra policy, the search fails with `policy_required` instead of skipping the check.
 - **Counts never reveal hidden rows.** With `.for(actor)`, `total` and `lastPage` are exact when
   the whole result fitted in the first page, and `null` otherwise; never the index's raw count.
   Rows the database or the authorization removes shorten the page. With `.unauthorized()`,
@@ -220,5 +229,4 @@ new SearchManager({ engine: new MemoryEngine(), permissions: testPermissions })
 
 These are planned, not built: queued indexing (the framework has had a queue since 0.3, but
 today the index is updated in the same process, right after each commit), custom documents
-(`toSearchableArray`), hybrid and vector search, a policy lookup by model name (waiting on the
-framework exporting its policy registry), and highlighting.
+(`toSearchableArray`), hybrid and vector search, and highlighting.

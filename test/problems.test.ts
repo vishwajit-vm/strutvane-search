@@ -147,6 +147,7 @@ describe('a SearchError in a route answers with its own problem', () => {
     'tenant_required',
     'authorization_required',
     'policy_required',
+    'invalid_policy',
     'secret_in_document',
     'not_configured',
   ] as const)('a server mistake (%s) is a 500 that names nothing internal', async (code) => {
