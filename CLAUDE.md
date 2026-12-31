@@ -21,7 +21,9 @@ Meilisearch (`/meilisearch`, official client) and Typesense (`/typesense`, built
   Hits are re-read through the ORM (tenant scope, soft deletes, global scopes) before returning,
   with every validated filter re-applied in that SQL: results match the database, not the index.
 - Authorization is mandatory: no `.for(actor)` and no `.unauthorized(reason)` →
-  `authorization_required`. `.for(actor)` applies the PermissionProvider's `filterFor('<model>.view')`
+  `authorization_required`. `.for(user)` follows the model's app policy when there is one (it
+  decides alone, as in the CRUD API: `viewAny`, `viewScope` in the hydration SQL, `view` per hit,
+  `readableFields`; `src/app-policy.ts`, search#13). Otherwise it applies the PermissionProvider's `filterFor('<model>.view')`
   in the hydration SQL, intersects filter/sort/match fields with `filterableFields(actor)` (refused
   like unknown fields), and a policy object's `view` on top; neither provider nor policy →
   `policy_required`. With `.for()`, `total`/`lastPage` come from the visible set or are `null`.

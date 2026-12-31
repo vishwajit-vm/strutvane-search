@@ -38,6 +38,7 @@ export type SearchErrorCode =
   | 'authorization_required'
   | 'invalid_actor'
   | 'policy_required'
+  | 'invalid_policy'
   | 'secret_in_document'
   | 'invalid_document'
   | 'engine_failed'
@@ -83,6 +84,8 @@ export const SEARCH_MESSAGES_EN: Readonly<Record<SearchErrorCode, string>> = Obj
     "{model}.search(…).for(actor) needs the request's actor (ctx.actor: id, type, roles, attrs) because a PermissionProvider decides what is visible; got {got}.",
   policy_required:
     '{model}.search(…).for(actor) needs something to decide what the actor may see: bind a PermissionProvider (install @strutvane/auth, or pass `permissions` to the SearchManager), pass a policy with .for(actor, policy), or set `policy` in the Searchable options.',
+  invalid_policy:
+    "{model}'s policy answered something search can not apply: {detail} Return what the CRUD API accepts, so .for(user) and the list show the same rows.",
   secret_in_document:
     '{model}: the search document has a value equal to the hidden column "{field}". Hidden and secret values are never indexed; fix toSearchableDocument().',
   invalid_document: '{model}: the search document is invalid: {detail}',
@@ -112,6 +115,7 @@ const STATUS: Readonly<Record<SearchErrorCode, number>> = {
   authorization_required: 500,
   invalid_actor: 500,
   policy_required: 500,
+  invalid_policy: 500,
   secret_in_document: 500,
   invalid_document: 500,
   engine_failed: 503,
@@ -150,6 +154,7 @@ const TITLES: Readonly<Record<SearchErrorCode, string>> = {
   authorization_required: 'Search is not available',
   invalid_actor: 'Search is not available',
   policy_required: 'Search is not available',
+  invalid_policy: 'Search is not available',
   secret_in_document: 'Search is not available',
   invalid_document: 'Search is not available',
   engine_failed: 'Search is temporarily unavailable',

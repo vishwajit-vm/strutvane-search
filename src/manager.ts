@@ -19,7 +19,7 @@
  * @module
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { app, isBootError } from '@strutvane/framework'
+import { app, isBootError, type Policy, PolicyRegistryToken } from '@strutvane/framework'
 import type { Logger, PermissionProvider } from '@strutvane/framework/contracts'
 import { PermissionProviderToken, type Token, token } from '@strutvane/framework/core'
 import type { IndexDefinition, SearchDocument, SearchEngine } from './contract.ts'
@@ -143,6 +143,24 @@ export class SearchManager {
     return container?.has(PermissionProviderToken) === true
       ? container.make(PermissionProviderToken)
       : undefined
+  }
+
+  /**
+   * The running app's policy for a model: one registered with the `PolicyRegistry`, else
+   * `app/policies/<model>.policy.ts` (discovered once, then cached by the registry), else
+   * `undefined`. `undefined` outside an app, too. `.for(user)` lets this policy decide alone when
+   * there is one, as the CRUD API does, so a search never disagrees with the model's own list.
+   *
+   * A policy file that exports no policy is an error (the registry's boot error), never "no
+   * policy": a broken file must not silently fall back to the role map.
+   *
+   * @example
+   * const policy = await manager.policyFor(Post) // PostPolicy from app/policies/post.policy.ts
+   */
+  async policyFor(model: { readonly name: string }): Promise<Policy<unknown> | undefined> {
+    const container = currentContainer()
+    if (container?.has(PolicyRegistryToken) !== true) return undefined
+    return container.make(PolicyRegistryToken).discover(model)
   }
 
   /**

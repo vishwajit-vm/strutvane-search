@@ -19,11 +19,14 @@
  *
  * **Authorization is part of every search.** A search runs only after it says whose results these
  * are:
- * - `.for(actor)`: the PermissionProvider (from @strutvane/auth, or the manager's `permissions`)
- *   gives the row filter for `<model>.view`, applied in the SQL that loads the hits, and the
- *   fields the actor may read (`filterableFields`): filters, sorts and text matching use only
- *   those, and a filter on any other field gets the same answer as an unknown field. A policy
- *   object (`.for(actor, policy)` or the `policy` option) is checked on top. Counts come from
+ * - `.for(user)`: the same rows the model's own CRUD API shows. When the app has a policy for the
+ *   model (`app/policies/<model>.policy.ts` or a registered one), it decides alone (`viewAny`,
+ *   `viewScope` in the SQL, `view` per hit, `readableFields`; `app-policy.ts`). Otherwise the
+ *   PermissionProvider (from @strutvane/auth, or the manager's `permissions`) gives the row filter
+ *   for `<model>.view`, applied in the SQL that loads the hits, and the fields the actor may read
+ *   (`filterableFields`). Filters, sorts and text matching use only readable fields, and a filter
+ *   on any other field gets the same answer as an unknown field. An extra policy object
+ *   (`.for(actor, policy)` or the `policy` option) is checked on top. Counts come from
  *   what the actor can see: `total` and `lastPage` are exact when the whole result fitted in
  *   the first page, otherwise `null`, never the index's raw count.
  * - `.unauthorized(reason)`: trusted code (an export, a job) that may see every row says so
@@ -35,6 +38,7 @@
 import type { AuthUser } from '@strutvane/framework'
 import type { Actor, Permission } from '@strutvane/framework/contracts'
 import { currentTenant } from '@strutvane/framework/database'
+import { bothPolicies, policyAccess } from './app-policy.ts'
 import type { EngineQuery, FilterCondition, IndexDefinition, SortSpec } from './contract.ts'
 import { documentKey, MAX_PER_PAGE } from './definition.ts'
 import { SearchError } from './errors.ts'
@@ -188,14 +192,16 @@ export class SearchBuilder<TModel extends object> {
   }
 
   /**
-   * Return only what `actor` may see (see the module notes): the PermissionProvider's row filter
-   * for `<model>.view` in the SQL and its readable fields for filters, sorts and matching, plus
-   * a policy's `view` (the one given here, else the `policy` option). With neither a provider nor
-   * a policy, the search fails with `policy_required`; it never silently skips the check.
+   * Return only what `actor` may see (see the module notes): the model's app policy when there is
+   * one (as in the CRUD API; pass `ctx.user`), else the PermissionProvider's row filter for
+   * `<model>.view` in the SQL and its readable fields for filters, sorts and matching; plus an
+   * extra policy's `view` (the one given here, else the `policy` option). With no app policy, no
+   * provider and no extra policy, the search fails with `policy_required`; it never silently
+   * skips the check.
    *
    * @example
-   * Post.search('a').for(ctx.actor)
-   * Post.search('a').for(ctx.actor, new PostPolicy())
+   * Post.search('a').for(ctx.user)
+   * Post.search('a').for(ctx.user, new PublishedOnly())
    */
   for(actor: AuthUser | Actor | null, policy?: SearchPolicy<TModel>): this {
     this.#choose({ kind: 'actor', user: actor, policy })
@@ -355,6 +361,20 @@ export class SearchBuilder<TModel extends object> {
     }
     const policyObject =
       requested.policy ?? (this.#model.settings.policy as SearchPolicy<TModel> | undefined)
+    // The model's own policy in the app decides alone, as in the CRUD API (search#13): the role
+    // map is asked only for a model without one. An extra policy is still checked on top.
+    const appPolicy = await manager.policyFor(this.#model.runtime)
+    if (appPolicy !== undefined) {
+      const user = asUser(requested.user, model)
+      const granted = await policyAccess(appPolicy, user, model)
+      return {
+        authorized: true,
+        nothing: granted.nothing,
+        ...(granted.filter === undefined ? {} : { rows: { filter: granted.filter, actor: null } }),
+        readable: granted.readable,
+        policy: { user, policy: bothPolicies(appPolicy, policyObject) },
+      }
+    }
     const policy =
       policyObject === undefined
         ? undefined
@@ -388,6 +408,19 @@ function searchFields(
   const searchable = index.fields.filter((field) => field.searchable).map((field) => field.name)
   const allowed = searchable.filter((name) => readable.has(name))
   return allowed.length === searchable.length ? undefined : allowed
+}
+
+/**
+ * The user an app policy is asked about: `null` or an object, passed as it is (the policy gets
+ * what the CRUD API gives it, `ctx.user`). Anything else is a programming error.
+ */
+function asUser(value: unknown, model: string): AuthUser | null {
+  if (value === null || (typeof value === 'object' && !Array.isArray(value)))
+    return value as AuthUser | null
+  throw new SearchError('invalid_actor', {
+    model,
+    got: value === undefined ? 'undefined' : Array.isArray(value) ? 'a list' : typeof value,
+  })
 }
 
 /** The actor a PermissionProvider is asked about: `null`, or a value with the Actor shape. */

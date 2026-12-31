@@ -47,11 +47,14 @@ export interface SearchableOptions<TModel> {
   readonly shouldBeSearchable?: (model: TModel) => boolean
   /**
    * An extra policy `.for(actor)` re-checks each loaded result with (its `view` method decides,
-   * deny by default), on top of the PermissionProvider's row filter.
+   * deny by default), on top of the model's own authorization: its app policy
+   * (`app/policies/<model>.policy.ts`), else the PermissionProvider's row filter. The app policy
+   * is found by itself; list it here only for a check the API doesn't make.
    */
   readonly policy?: SearchPolicy<TModel>
   /**
-   * The resource key in permissions (`<permission>.view`). Default: the model class name in
+   * The resource key in permissions (`<permission>.view`), used only when the model has no app
+   * policy (then the PermissionProvider decides). Default: the model class name in
    * camelCase (`Post` → `post`, `InvoiceLine` → `invoiceLine`), as the framework names it.
    */
   readonly permission?: string
