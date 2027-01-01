@@ -13,7 +13,7 @@ save and delete rows. Then search it with filters, sorting, pagination and polic
 | Package | `@strutvane/search` (`0.1.0`) |
 | Engines | **database** (default, no server), **Meilisearch**, **Typesense**, **memory** (tests) |
 | Needs | `@strutvane/framework` 0.4, 0.5 or 0.6 (peer), Node 24.3+ |
-| License | MIT |
+| License | MIT © Vishwajit Mall |
 
 ## Install
 
@@ -230,3 +230,9 @@ new SearchManager({ engine: new MemoryEngine(), permissions: testPermissions })
 These are planned, not built: queued indexing (the framework has had a queue since 0.3, but
 today the index is updated in the same process, right after each commit), custom documents
 (`toSearchableArray`), hybrid and vector search, and highlighting.
+
+## Author
+
+Strutvane is created and maintained by **Vishwajit Mall** — [@vishwajitvm](https://github.com/vishwajitvm) · vishwajitmall50@gmail.com
+
+Trademarks: see [TRADEMARKS.md](TRADEMARKS.md).
