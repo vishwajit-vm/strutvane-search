@@ -1,7 +1,7 @@
 /**
  * A SearchError that reaches a response, in a real Application: the framework answers with the
- * search code and its status (400 for the client's mistake, 503 for an engine outage, 500 for a
- * server mistake) instead of a generic 500, and a 5xx problem never shows the developer message
+ * search code and its status (400 for the client's mistake, 403 for a missing tenant, 503 for an
+ * engine outage, 500 for a server mistake) instead of a generic 500, and a 5xx problem never shows the developer message
  * (model names, options, commands).
  */
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -143,8 +143,17 @@ describe('a SearchError in a route answers with its own problem', () => {
     expect(JSON.stringify(body)).not.toMatch(/meilisearch|hunter2|SecretModel/)
   })
 
+  test("a missing tenant is the caller's state: 403 with the framework title (search#27)", async () => {
+    const app = await bootApp()
+    const { status, body } = await problem(app, '/thrown/tenant_required')
+    expect(status).toBe(403)
+    expect(body['code']).toBe('tenant_required')
+    // The framework already defines tenant_required; an existing definition wins.
+    expect(body['title']).toBe('Workspace required')
+    expect(JSON.stringify(body)).not.toMatch(/SecretModel|internal_column|hunter2|node strut/)
+  })
+
   test.each([
-    'tenant_required',
     'authorization_required',
     'policy_required',
     'invalid_policy',
@@ -155,12 +164,9 @@ describe('a SearchError in a route answers with its own problem', () => {
     const { status, body } = await problem(app, `/thrown/${code}`)
     expect(status).toBe(500)
     expect(body['code']).toBe(code)
-    // The framework already defines tenant_required (its own generic title and detail); an
-    // existing definition wins. Every other server-side code gets the search title, no detail.
-    if (code !== 'tenant_required') {
-      expect(body['title']).toBe('Search is not available')
-      expect(body['detail']).toBeUndefined()
-    }
+    // Every server-side code gets the search title, no detail.
+    expect(body['title']).toBe('Search is not available')
+    expect(body['detail']).toBeUndefined()
     expect(JSON.stringify(body)).not.toMatch(/SecretModel|internal_column|hunter2|node strut/)
   })
 

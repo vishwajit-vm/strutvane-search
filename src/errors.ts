@@ -110,7 +110,9 @@ const STATUS: Readonly<Record<SearchErrorCode, number>> = {
   unsafe_filter_value: 400,
   invalid_query: 400,
   invalid_page: 400,
-  tenant_required: 500,
+  // The caller's state (no workspace chosen), not a server fault: the framework's own status for
+  // `tenant_required` (its `TenantRequiredError` is a 403 too), so search and CRUD answer alike.
+  tenant_required: 403,
   all_tenants_required: 500,
   authorization_required: 500,
   invalid_actor: 500,
@@ -149,7 +151,7 @@ const TITLES: Readonly<Record<SearchErrorCode, string>> = {
   unsafe_filter_value: 'Invalid filter value',
   invalid_query: 'Invalid search text',
   invalid_page: 'Invalid page',
-  tenant_required: 'Search is not available',
+  tenant_required: 'Workspace required',
   all_tenants_required: 'Search is not available',
   authorization_required: 'Search is not available',
   invalid_actor: 'Search is not available',
@@ -233,7 +235,10 @@ export class SearchError extends StrutvaneError {
   override readonly name: string = 'SearchError'
   /** The stable failure code. */
   override readonly code: SearchErrorCode
-  /** The HTTP status this failure maps to (400 for bad input, 503 for an engine outage, 500 otherwise). */
+  /**
+   * The HTTP status this failure maps to: 400 for bad input, 403 for a missing tenant, 503 for an
+   * engine outage, 500 otherwise.
+   */
   override readonly status: number
 
   constructor(code: SearchErrorCode, params: MessageParams = {}, options?: ErrorOptions) {
