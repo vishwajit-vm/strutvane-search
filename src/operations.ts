@@ -16,7 +16,9 @@
  * command) covers that tenant only. Without an active tenant it covers every tenant through the
  * ORM's audited bypass (`unsafeWithoutTenancy`, reported to `onUnsafeTenancy`); each document
  * still carries its own row's tenant, so searches stay isolated. On PostgreSQL, row-level security
- * still applies to that bypass unless the database role is exempt: import per tenant there.
+ * still applies to that bypass unless the database role is exempt: import per tenant there
+ * (framework 0.8 refuses such a bypass with `tenant_bypass_blocked_by_rls` instead of reading no
+ * rows, framework#188).
  *
  * @module
  */

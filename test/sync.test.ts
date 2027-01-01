@@ -226,7 +226,7 @@ describe('only what was committed reaches the index', () => {
     const dispatcher = searchModelEvents(undefined)
     await dispatcher.dispatch(
       'post.deleted',
-      { table: 'posts', model: 'Post', key: post.id, record: {} },
+      { table: 'posts', model: 'Post', key: post.id, keyText: String(post.id), record: {} },
       undefined,
     )
     expect(engine.document(posts, String(post.id))?.['title']).toBe('Still here')
@@ -277,7 +277,7 @@ describe('the dispatcher chain', () => {
     expect(dispatcher.wants('post.created')).toBe(true)
     await dispatcher.dispatch(
       'comment.created',
-      { table: 'comments', model: 'Comment', key: 1, record: {} },
+      { table: 'comments', model: 'Comment', key: 1, keyText: '1', record: {} },
       undefined,
     )
     expect(engine.size(posts)).toBe(0)

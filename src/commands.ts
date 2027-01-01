@@ -55,6 +55,8 @@ export interface SearchCommand {
   readonly details?: string
   readonly examples?: readonly string[]
   readonly allowUnknownFlags?: boolean
+  /** Honours `--dry-run` (framework 0.6.2+ refuses the flag for a command that doesn't say so). */
+  readonly supportsDryRun?: boolean
   readonly args?: Readonly<
     Record<string, { readonly required?: boolean; readonly description?: string }>
   >
@@ -285,6 +287,9 @@ export function installCommand(): SearchCommand {
     details:
       'Pass --engine database, meilisearch or typesense. Without it: meilisearch when MEILISEARCH_HOST is set, else database (no server). Previews with --dry-run --diff; running it again changes nothing.',
     allowUnknownFlags: true,
+    // It previews with --dry-run, so it says so: framework 0.6.2+ refuses --dry-run for commands
+    // that don't declare it (dry_run_unsupported). Older frameworks ignore the field.
+    supportsDryRun: true,
     examples: [
       'node strut install:search',
       'node strut install:search --engine typesense --dry-run',
