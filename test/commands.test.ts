@@ -246,6 +246,8 @@ describe('install:search', () => {
   test('runs the installer, previewable with --dry-run', async () => {
     const root = appRoot({ '.env': '' })
     const preview = context(root, {}, {}, { engine: 'database' })
+    // The CLI passes --dry-run only to commands that declare it (framework 0.6.2+).
+    expect(installCommand().supportsDryRun).toBe(true)
     const dry = await installCommand().run({ ...preview.ctx, globals: { dryRun: true } })
     expect(dry).toMatchObject({ data: { dryRun: true } })
     const real = context(root, {}, {}, { engine: 'database' })

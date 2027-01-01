@@ -180,7 +180,12 @@ describe('tenant model events', () => {
     const project = await asB(() => Project.create({ name: 'Quiet write' }))
     expect(engine.size(projects)).toBe(0)
     const events = searchModelEvents(undefined)
-    const payload = { table: 'projects', model: 'Project', key: project.id }
+    const payload = {
+      table: 'projects',
+      model: 'Project',
+      key: project.id,
+      keyText: String(project.id),
+    }
     await events.dispatch(
       'project.updated',
       { ...payload, record: { tenant_id: TENANT_B } },
