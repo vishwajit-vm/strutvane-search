@@ -143,7 +143,9 @@ Every search says whose results these are, or it doesn't run (`authorization_req
 - **Tenants.** Each model has one shared index. On a tenant model (a `t.tenant()` column), every
   document stores its row's tenant, and every search is filtered on the active tenant. Search adds
   that filter itself; callers can't name or remove it. Searching without an active tenant fails
-  with `tenant_required`.
+  closed, as the caller's state rather than a server fault: `.for(null)` (nobody signed in)
+  answers 401 `unauthenticated`, and a signed-in actor outside any team, or trusted code without
+  `runWithTenant`, answers 403 `tenant_required` (the framework's status for a team table).
 - **No filter injection.** Field names come only from your allow-lists. Values are converted to
   the field's type. Strings are quoted by one tested and fuzzed function per engine. A value
   Typesense can't quote safely (one containing a backtick) is refused.

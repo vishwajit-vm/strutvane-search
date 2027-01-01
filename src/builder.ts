@@ -15,7 +15,9 @@
  * definition: filter and sort fields against the `filterable`/`sortable` allow-lists, values
  * against the field types, page sizes against the limits. On a tenant model the tenant condition
  * is added here from the active tenant (never from the caller), and a search without an active
- * tenant fails closed with `tenant_required`.
+ * tenant fails closed: 403 `tenant_required` (the framework's answer for a team table), or 401
+ * `unauthenticated` for `.for(null)`, where nobody is signed in to pick a tenant. Both are the
+ * caller's state, never a server fault, so neither is a 5xx.
  *
  * **Authorization is part of every search.** A search runs only after it says whose results these
  * are:
@@ -37,6 +39,7 @@
  */
 import type { AuthUser } from '@strutvane/framework'
 import type { Actor, Permission } from '@strutvane/framework/contracts'
+import { UnauthenticatedError } from '@strutvane/framework/core'
 import { currentTenant } from '@strutvane/framework/database'
 import { bothPolicies, policyAccess } from './app-policy.ts'
 import type { EngineQuery, FilterCondition, IndexDefinition, SortSpec } from './contract.ts'
@@ -314,7 +317,7 @@ export class SearchBuilder<TModel extends object> {
     )
     if (index.tenantField !== undefined) {
       const tenant = currentTenant()
-      if (tenant === undefined) throw new SearchError('tenant_required', { model: index.model })
+      if (tenant === undefined) throw this.#noTenant(index.model)
       filters.unshift(tenantCondition(index, tenant))
     }
     const sort: SortSpec[] = this.#sort.map((spec) =>
@@ -344,6 +347,19 @@ export class SearchBuilder<TModel extends object> {
     // page (all of them were checked), unknown otherwise.
     const complete = offset === 0 && result.keys.length < limit
     return { data, total: complete ? data.length : null }
+  }
+
+  /**
+   * The refusal of a tenant-model search with no active tenant. Nobody signed in (`.for(null)`):
+   * 401, the client has to sign in first, as the CRUD API of a team table answers. Signed in
+   * outside any team, or trusted code that forgot `runWithTenant`: 403 `tenant_required` (the
+   * framework's status for it). Before, both were a 500, so clients and monitors counting 5xx
+   * could not tell this from a server fault (search#27).
+   */
+  #noTenant(model: string): Error {
+    const requested = this.#requested
+    if (requested?.kind === 'actor' && requested.user === null) return new UnauthenticatedError()
+    return new SearchError('tenant_required', { model })
   }
 
   async #access(manager: SearchManager): Promise<Access<TModel>> {
